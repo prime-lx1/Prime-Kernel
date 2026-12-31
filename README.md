@@ -1,7 +1,20 @@
-# Prime-Kernel 6.12
+<p align="center">
+  <img src="assets/prime-kernel-banner.jpg" alt="Prime-Kernel Banner" width="100%" />
+</p>
 
-**Custom Linux 6.12 kernel suite for Samsung Galaxy A52s 5G (`SM-A528B` / `a52sxq` / Snapdragon 778G)**  
-**Maintainer:** `Hyper-lx1`
+<h1 align="center">Prime-Kernel 6.12</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Device-SM--A528B%20(a52sxq)-00bcd4?style=flat-square" />
+  <img src="https://img.shields.io/badge/Linux-6.12.97%20%7C%206.12.81-2ea44f?style=flat-square" />
+  <img src="https://img.shields.io/badge/SUSFS-v2.3.0%20Stealth-ff6b35?style=flat-square" />
+  <img src="https://img.shields.io/badge/Maintainer-Hyper--lx1-1f6feb?style=flat-square" />
+</p>
+
+<p align="center">
+  <strong>Custom Linux 6.12 kernel suite for Samsung Galaxy A52s 5G (<code>SM-A528B</code> / Snapdragon 778G)</strong><br />
+  <em>Built for stealth. Tuned for speed, battery efficiency, and lower heat.</em>
+</p>
 
 ---
 

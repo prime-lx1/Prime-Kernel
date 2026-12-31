@@ -124,12 +124,18 @@ jobs:
             out/prime-6.12.81/crc-check.txt
           retention-days: 30
 
+      - name: Generate polished release notes
+        if: inputs.publish_release
+        run: |
+          chmod +x scripts/gen-release-notes.sh
+          bash scripts/gen-release-notes.sh 61281 out/prime-6.12.81/BUILDINFO out/prime-6.12.81/RELEASE_NOTES.md out/prime-6.12.81/zip/SHA256SUMS
+
       - name: Publish GitHub Release
         if: inputs.publish_release
         uses: softprops/action-gh-release@v3.1.1
         with:
           tag_name: prime-6.12.81-${{ github.run_number }}
           name: "Prime-Kernel 6.12.81 (SUSFS + ReSukiSU + EROFS + BBR)"
-          body_path: out/prime-6.12.81/BUILDINFO
+          body_path: out/prime-6.12.81/RELEASE_NOTES.md
           files: |
             out/prime-6.12.81/zip/*
