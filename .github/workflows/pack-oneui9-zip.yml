@@ -11,7 +11,7 @@ on:
       a52boot_release_tag:
         description: "Release tag whose zip provides static arm64 bin/a52boot"
         required: true
-        default: "prime-6.12.81-4"
+        default: "prime-6.12.97-5"
         type: string
       base_asset_id:
         description: "GitHub release asset ID for the One UI 9 base kernel zip (supports drafts)"
@@ -51,14 +51,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/pk-pack/{pk,base,ak,mods,stage/install,stage/restore,out}
+          mkdir -p /tmp/pk-pack/{pk,base,ak,mods,stage/install,out}
           gh release download "${{ inputs.kernel_release_tag }}" --repo "${{ github.repository }}" \
             -p "Prime-Kernel-*.tar.gz" -D /tmp/pk-pack/pk
           tar -xzf /tmp/pk-pack/pk/Prime-Kernel-*.tar.gz -C /tmp/pk-pack/pk
 
           gh release download "${{ inputs.a52boot_release_tag }}" --repo "${{ github.repository }}" \
-            -p "Prime-Kernel-6.12.81-a52sxq.zip" -D /tmp/pk-pack
-          unzip -p /tmp/pk-pack/Prime-Kernel-6.12.81-a52sxq.zip bin/a52boot > /tmp/pk-pack/a52boot-arm64
+            -p "Prime-Kernel-*.zip" -D /tmp/pk-pack
+          unzip -p /tmp/pk-pack/Prime-Kernel-*.zip bin/a52boot > /tmp/pk-pack/a52boot-arm64
           chmod 0755 /tmp/pk-pack/a52boot-arm64
 
           gh api -H "Accept: application/octet-stream" \
