@@ -1,0 +1,30 @@
+diff --git a/security/selinux/netlink.c b/security/selinux/netlink.c
+--- a/security/selinux/netlink.c
++++ b/security/selinux/netlink.c
+@@ -66,6 +66,13 @@ static void selnl_add_payload(struct nlmsghdr *nlh, int len, int msgtype, void *
+ 	}
+ }
+ 
++#ifdef CONFIG_KSU_SUSFS
++static int selnl_hide_app_filter(struct sock *dsk, struct sk_buff *skb, void *data)
++{
++	return dsk->sk_uid.val >= 10000;
++}
++#endif
++
+ static void selnl_notify(int msgtype, void *data)
+ {
+ 	int len;
+@@ -85,7 +92,12 @@ static void selnl_notify(int msgtype, void *data)
+ 	selnl_add_payload(nlh, len, msgtype, data);
+ 	nlh->nlmsg_len = skb->tail - tmp;
+ 	NETLINK_CB(skb).dst_group = SELNLGRP_AVC;
++#ifdef CONFIG_KSU_SUSFS
++	netlink_broadcast_filtered(selnl, skb, 0, SELNLGRP_AVC, GFP_USER,
++				   selnl_hide_app_filter, NULL);
++#else
+ 	netlink_broadcast(selnl, skb, 0, SELNLGRP_AVC, GFP_USER);
++#endif
+ out:
+ 	return;
+ 

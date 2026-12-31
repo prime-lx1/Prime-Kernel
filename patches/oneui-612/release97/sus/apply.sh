@@ -12,5 +12,6 @@ patch -d KernelSU -p1 --batch --forward --fuzz=0 <"$d/resukisu-8770c7e3-rules.pa
 patch -d KernelSU -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/resukisu-8770c7e3-ksuprune.patch"
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0001-susfs-base.patch"
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0002-susfs-open-redirect-walk.patch"
+patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0003-selinux-netlink-hide-apps.patch"
 ln -s ../KernelSU/kernel drivers/kernelsu
 test -f drivers/kernelsu/Kconfig
