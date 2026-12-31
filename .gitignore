@@ -16,5 +16,6 @@
 *.symvers
 *.log
 SHA256SUMS
+!patches/oneui-612/release97/series/SHA256SUMS
 __pycache__/
 *.pyc

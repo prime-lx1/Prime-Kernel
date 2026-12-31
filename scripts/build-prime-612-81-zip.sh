@@ -167,9 +167,16 @@ do
 done
 
 echo "== [5/7] Building Prime-Kernel 6.12.81 Image (jobs=${JOBS})"
+export LD_LIBRARY_PATH="${CLANG_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+"$CLANG_BIN/clang" --version | head -n 1
+"$RUSTC_BIN" --version
+"$BINDGEN_BIN" --version
 echo 0 > "$OBJ/.version"
 make "${MAKE_ARGS[@]}" Image > "$OUT_DIST/build.log" 2>&1 || {
-  tail -n 60 "$OUT_DIST/build.log"
+  echo "=== MATCHED ERRORS ==="
+  grep -nE 'error:|Error [0-9]|fatal:|FAILED|\*\*\*|not found|No such file|Cannot' "$OUT_DIST/build.log" | head -n 60 || true
+  echo "=== LAST 40 LINES ==="
+  tail -n 40 "$OUT_DIST/build.log"
   exit 1
 }
 

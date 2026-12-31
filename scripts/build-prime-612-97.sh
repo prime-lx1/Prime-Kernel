@@ -190,9 +190,16 @@ done
 grep -qxF "CONFIG_DEFAULT_TCP_CONG=\"${TCP_DEFAULT}\"" "$OBJ/.config" || { echo "ERROR: TCP default did not take" >&2; exit 1; }
 
 echo "== [5/6] Building Image and GKI modules (${KERNELRELEASE}, jobs=${JOBS})"
+export LD_LIBRARY_PATH="${CLANG_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+"$CLANG_BIN/clang" --version | head -n 1
+"$RUSTC_BIN" --version
+"$BINDGEN_BIN" --version
 echo 0 > "$OBJ/.version"
 make "${MAKE_ARGS[@]}" Image modules > "$OUT_DIST/build.log" 2>&1 || {
-  tail -n 60 "$OUT_DIST/build.log"
+  echo "=== MATCHED ERRORS ==="
+  grep -nE 'error:|Error [0-9]|fatal:|FAILED|\*\*\*|not found|No such file|Cannot' "$OUT_DIST/build.log" | head -n 60 || true
+  echo "=== LAST 40 LINES ==="
+  tail -n 40 "$OUT_DIST/build.log"
   exit 1
 }
 
