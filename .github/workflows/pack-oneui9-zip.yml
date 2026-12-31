@@ -1,4 +1,4 @@
-name: Pack One UI 9 AnyKernel Zip
+name: Pack One UI 9 Recovery Zip
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ on:
         default: "Prime-Kernel-6.12.97-OneUI9-a52sxq.zip"
         type: string
       target_release_tag:
-        description: "Release tag to upload the final flashable zips to"
+        description: "Release tag to upload the final flashable zip to"
         required: true
         default: "prime-6.12.97-5"
         type: string
@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   pack-oneui9:
-    name: Verify 296 Modules & Pack AnyKernel Zip
+    name: Verify 296 Modules & Pack Recovery Zip
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -135,20 +135,18 @@ jobs:
           assert nmod > 0 and nvm == 0 and nbad == 0, bad[:20]
           PY
 
-      - name: Pack AnyKernel Prime-Kernel & Restore zips
+      - name: Pack Prime-Kernel recovery zip
         run: |
           PK=/tmp/pk-pack/pk
           AKK=/tmp/pk-pack/ak/kernel
           AKH=/tmp/pk-pack/a52boot-target/release/a52boot
           AKA=/tmp/pk-pack/a52boot-arm64
           SI=/tmp/pk-pack/stage/install
-          SR=/tmp/pk-pack/stage/restore
           OUT=/tmp/pk-pack/out
 
           KREL=$(strings "$PK/Image" | sed -n 's/^Linux version \([^ ]*\) .*/\1/p' | head -n 1)
 
           mkdir -p "$SI/META-INF/com/google/android" "$SI/META-INF/com/android" "$SI/bin" "$SI/kernel"
-          mkdir -p "$SR/META-INF/com/google/android" "$SR/META-INF/com/android" "$SR/bin"
 
           cp "$PK/Image" "$SI/kernel/Image"
           cp "$AKK/vendor_boot.dtb" "$AKK/vendor-cmdline.txt" "$AKK/vendor-ramdisk-a52.cpio.lz4" "$AKK/dtbo.raw" "$SI/kernel/"
@@ -171,22 +169,6 @@ jobs:
           (cd "$SI" && find . -type f ! -path './META-INF/*' ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum) > /tmp/pk-pack/i.sums
           mv /tmp/pk-pack/i.sums "$SI/SHA256SUMS"
 
-          install -m 0755 "$AKA" "$SR/bin/a52boot"
-          install -m 0755 drivers612/realboot/twrp/update-binary "$SR/META-INF/com/google/android/update-binary"
-          install -m 0644 drivers612/realboot/twrp/updater-script "$SR/META-INF/com/google/android/updater-script"
-          printf 'ota-type=BLOCK\npre-device=a52sxq\n' > "$SR/META-INF/com/android/metadata"
-          install -m 0644 prime/README-PRIME.txt "$SR/README-TWRP.txt"
-          cat > "$SR/a52s-k612.conf" <<EOF
-          MODE=akrestore
-          TITLE=Prime-Kernel Restore - revert boot/vendor_boot/dtbo from backup
-          KREL=${KREL}
-          ADDON=none
-          NEED_TMP_KB=$((PARTS_KB * 2 + 16384))
-          ICE_RAW=1
-          EOF
-          (cd "$SR" && find . -type f ! -path './META-INF/*' ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum) > /tmp/pk-pack/r.sums
-          mv /tmp/pk-pack/r.sums "$SR/SHA256SUMS"
-
           # Verify a52boot builds valid images with our Prime-Kernel Image
           mkdir -p /tmp/pk-pack/rt
           "$AKH" mkboot /tmp/pk-pack/base/boot.img "$SI/kernel/Image" /tmp/pk-pack/rt/boot.img
@@ -197,31 +179,24 @@ jobs:
           done
 
           Z_MAIN="$OUT/${{ inputs.zip_name }}"
-          Z_REST="$OUT/Prime-Kernel-Restore-a52sxq.zip"
           python3 -I drivers612/realboot/twrp/detzip.py "$Z_MAIN" "$SI"
-          python3 -I drivers612/realboot/twrp/detzip.py "$Z_REST" "$SR"
-          cp prime/README-PRIME.txt "$OUT/README-TWRP.txt"
-
-          for z in "$Z_MAIN" "$Z_REST"; do
-            unzip -tq "$z" >/dev/null
-            V=$(mktemp -d); unzip -q "$z" -d "$V"
-            (cd "$V" && sha256sum -c --quiet SHA256SUMS)
-            rm -rf "$V"
-          done
-          (cd "$OUT" && sha256sum "$(basename "$Z_MAIN")" "$(basename "$Z_REST")" README-TWRP.txt > SHA256SUMS)
+          unzip -tq "$Z_MAIN" >/dev/null
+          V=$(mktemp -d); unzip -q "$Z_MAIN" -d "$V"
+          (cd "$V" && sha256sum -c --quiet SHA256SUMS)
+          rm -rf "$V"
           ls -lh "$OUT"
-          cat "$OUT/SHA256SUMS"
+          sha256sum "$Z_MAIN"
 
-      - name: Upload verified zips to GitHub Release
+      - name: Upload recovery zip to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ inputs.target_release_tag }}" --repo "${{ github.repository }}" --clobber \
-            /tmp/pk-pack/out/*
+            "/tmp/pk-pack/out/${{ inputs.zip_name }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           name: Prime-Kernel-6.12.97-OneUI9-Zip
-          path: /tmp/pk-pack/out/*
+          path: /tmp/pk-pack/out/${{ inputs.zip_name }}
           retention-days: 30
