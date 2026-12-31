@@ -8,7 +8,8 @@ Custom Linux 6.12.97 kernel for the Samsung Galaxy A52s 5G (`SM-A528B` / `a52sxq
 
 ## What's changed
 
-- **ReSukiSU + SUSFS v2.3.0** built into the kernel (`inline` hooks, `ksuprune`, `open-redirect-walk` fix)
+- **ReSukiSU (`e2a78aa`) + SUSFS v2.4.0** built into the kernel (`inline` hooks, `ksuprune`, `open-redirect-walk` fix, `priority_uid_filter`, `inode_setxattr` SELinux hide / #3996, compile-time `kallsyms` symbol hiding)
+- `NETLINK_SELINUX` broadcast filter for user/banking apps (`UID >= 10000`)
 - `CONFIG_KSU_SUSFS_ENABLE_LOG=n` and `CONFIG_KSU_DEBUG=n` so SUSFS doesn't spam `dmesg`
 - **EROFS** enabled (`ZIP`, `ZSTD`, high-priority per-CPU kthreads)
 - **MGLRU** enabled by default (`CONFIG_LRU_GEN_ENABLED=y`)
