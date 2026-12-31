@@ -104,6 +104,9 @@ MAKE_ARGS=(
   HOSTRUSTC="$RUSTC_BIN"
   BINDGEN="$BINDGEN_BIN"
 )
+if [ -n "${PAHOLE_BIN:-}" ]; then
+  MAKE_ARGS+=(PAHOLE="$PAHOLE_BIN")
+fi
 
 make "${MAKE_ARGS[@]}" gki_defconfig >/dev/null
 "$SRC/scripts/config" --file "$OBJ/.config" \
@@ -171,6 +174,7 @@ export LD_LIBRARY_PATH="${CLANG_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 "$CLANG_BIN/clang" --version | head -n 1
 "$RUSTC_BIN" --version
 "$BINDGEN_BIN" --version
+"${PAHOLE_BIN:-pahole}" --version
 echo 0 > "$OBJ/.version"
 make "${MAKE_ARGS[@]}" Image > "$OUT_DIST/build.log" 2>&1 || {
   echo "=== MATCHED ERRORS ==="

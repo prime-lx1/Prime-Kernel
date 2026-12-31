@@ -53,7 +53,7 @@ jobs:
 
     steps:
       - name: Checkout Prime-Kernel
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Free runner disk space
         run: |
@@ -64,12 +64,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            bc bison flex libssl-dev libelf-dev libdw-dev zlib1g-dev pkg-config dwarves lz4 cpio zstd curl \
-            python3 zip unzip rsync patch git ca-certificates build-essential
+            bc bison flex libssl-dev libelf-dev libdw-dev zlib1g-dev pkg-config cmake \
+            lz4 cpio zstd curl python3 zip unzip rsync patch git ca-certificates build-essential
 
       - name: Cache AOSP toolchain (clang-r547379 + bindgen)
         id: cache-tc
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ${{ runner.temp }}/tc/clang-r547379
@@ -87,9 +87,31 @@ jobs:
           test -x "${{ runner.temp }}/tc/clang-r547379/bin/clang"
           test -x "${{ runner.temp }}/tc/clang-tools/bindgen"
 
-      - name: Install rustc 1.82.0 + rust-src
+      - name: Cache pahole v1.29
+        id: cache-pahole
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/tc/pahole
+          key: pahole-v1.29-ubuntu24-v1
+
+      - name: Build pahole v1.29 (fixes 4096 per-CPU BTF limit)
+        if: steps.cache-pahole.outputs.cache-hit != 'true'
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.82.0 --profile minimal --component rust-src
+          git clone --depth 1 --branch v1.29 --recurse-submodules --shallow-submodules \
+            https://github.com/acmel/dwarves.git "${{ runner.temp }}/dwarves-src"
+          cmake -S "${{ runner.temp }}/dwarves-src" -B "${{ runner.temp }}/dwarves-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -D__LIB=lib \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_INSTALL_PREFIX="${{ runner.temp }}/tc/pahole"
+          cmake --build "${{ runner.temp }}/dwarves-build" -j"$(nproc)"
+          cmake --install "${{ runner.temp }}/dwarves-build"
+          "${{ runner.temp }}/tc/pahole/bin/pahole" --version
+          rm -rf "${{ runner.temp }}/dwarves-src" "${{ runner.temp }}/dwarves-build"
+
+      - name: Install rustc 1.82.0 + rust-src + rustfmt
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.82.0 --profile minimal --component rust-src --component rustfmt
           echo "$HOME/.rustup/toolchains/1.82.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
 
       - name: Build Prime-Kernel 6.12.97
@@ -97,6 +119,7 @@ jobs:
           CLANG_BIN: ${{ runner.temp }}/tc/clang-r547379/bin
           CLANG_LIB: ${{ runner.temp }}/tc/clang-r547379/lib
           BINDGEN_BIN: ${{ runner.temp }}/tc/clang-tools/bindgen
+          PAHOLE_BIN: ${{ runner.temp }}/tc/pahole/bin/pahole
           RUSTC_BIN: /home/runner/.rustup/toolchains/1.82.0-x86_64-unknown-linux-gnu/bin/rustc
           KERNELRELEASE: ${{ inputs.kernelrelease }}
           TCP_DEFAULT: ${{ inputs.tcp_default }}
@@ -107,7 +130,7 @@ jobs:
           chmod +x scripts/build-prime-612-97.sh
           bash scripts/build-prime-612-97.sh
 
-      - name: Package Prime-Kernel 6.12.97 tarball
+      - name: Package Prime-Kernel 6.12.97 archive
         run: |
           TAG="Prime-Kernel-${{ inputs.kernelrelease }}"
           tar -C out/prime-6.12.97 -czf "${TAG}.tar.gz" \
@@ -117,7 +140,7 @@ jobs:
           ls -lh "${TAG}.tar.gz"*
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: Prime-Kernel-6.12.97
           path: |
@@ -129,7 +152,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: inputs.publish_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3.1.1
         with:
           tag_name: prime-6.12.97-${{ github.run_number }}
           name: "Prime-Kernel ${{ inputs.kernelrelease }} (One UI 9 + SUSFS)"
