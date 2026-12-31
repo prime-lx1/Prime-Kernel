@@ -1,0 +1,20 @@
+# Prime-Kernel 6.12 Build Artifacts & Temporary Files
+/work/
+/out/
+/tmp/
+/donors/
+/ack/
+/kernel/
+/resukisu/
+/susfs4ksu/
+/toolchains/
+*.img
+*.zip
+*.tar.gz
+*.ko
+*.o
+*.symvers
+*.log
+SHA256SUMS
+__pycache__/
+*.pyc

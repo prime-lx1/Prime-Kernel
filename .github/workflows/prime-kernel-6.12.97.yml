@@ -1,0 +1,139 @@
+name: Prime-Kernel 6.12.97 (One UI 9 + SUSFS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernelrelease:
+        description: "Kernel release string (6.12.97-Prime-Kernel for custom module rebuild, or 6.12.97-4k-g11eb79be566c for drop-in One UI 9 6.12.97 modules)"
+        required: false
+        default: "6.12.97-Prime-Kernel"
+        type: string
+      tcp_default:
+        description: "Default TCP congestion control"
+        required: false
+        default: "bbr"
+        type: choice
+        options:
+          - bbr
+          - westwood
+          - cubic
+      zram_default:
+        description: "Default ZRAM compressor"
+        required: false
+        default: "lz4"
+        type: choice
+        options:
+          - lz4
+          - zstd
+          - lzo-rle
+      susfs_log:
+        description: "Enable SUSFS dmesg logging (false = max stealth)"
+        required: false
+        default: false
+        type: boolean
+      enable_thinlto:
+        description: "Enable Clang ThinLTO (higher RAM usage on runner)"
+        required: false
+        default: false
+        type: boolean
+      publish_release:
+        description: "Publish a GitHub Release on completion"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-612-97:
+    name: Build Prime-Kernel 6.12.97
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout Prime-Kernel
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift || true
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev dwarves lz4 cpio zstd curl \
+            python3 zip unzip rsync patch git ca-certificates build-essential
+
+      - name: Cache AOSP toolchain (clang-r547379 + bindgen)
+        id: cache-tc
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/tc/clang-r547379
+            ${{ runner.temp }}/tc/clang-tools
+          key: aosp-tc-r547379-v1
+
+      - name: Download AOSP clang-r547379 and bindgen
+        if: steps.cache-tc.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/tc/clang-r547379" "${{ runner.temp }}/tc/clang-tools"
+          curl -fsSL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-16.0.0_r1/clang-r547379.tar.gz" \
+            | tar -xz -C "${{ runner.temp }}/tc/clang-r547379"
+          curl -fsSL "https://android.googlesource.com/platform/prebuilts/clang-tools/+archive/refs/heads/main/linux-x86/bin.tar.gz" \
+            | tar -xz -C "${{ runner.temp }}/tc/clang-tools"
+          test -x "${{ runner.temp }}/tc/clang-r547379/bin/clang"
+          test -x "${{ runner.temp }}/tc/clang-tools/bindgen"
+
+      - name: Install rustc 1.82.0 + rust-src
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.82.0 --profile minimal --component rust-src
+          echo "$HOME/.rustup/toolchains/1.82.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+
+      - name: Build Prime-Kernel 6.12.97
+        env:
+          CLANG_BIN: ${{ runner.temp }}/tc/clang-r547379/bin
+          CLANG_LIB: ${{ runner.temp }}/tc/clang-r547379/lib
+          BINDGEN_BIN: ${{ runner.temp }}/tc/clang-tools/bindgen
+          RUSTC_BIN: /home/runner/.rustup/toolchains/1.82.0-x86_64-unknown-linux-gnu/bin/rustc
+          KERNELRELEASE: ${{ inputs.kernelrelease }}
+          TCP_DEFAULT: ${{ inputs.tcp_default }}
+          ZRAM_DEFAULT: ${{ inputs.zram_default }}
+          SUSFS_LOG: ${{ inputs.susfs_log }}
+          ENABLE_THINLTO: ${{ inputs.enable_thinlto }}
+        run: |
+          chmod +x scripts/build-prime-612-97.sh
+          bash scripts/build-prime-612-97.sh
+
+      - name: Package Prime-Kernel 6.12.97 tarball
+        run: |
+          TAG="Prime-Kernel-${{ inputs.kernelrelease }}"
+          tar -C out/prime-6.12.97 -czf "${TAG}.tar.gz" \
+            Image System.map Module.symvers vmlinux.symvers prime.config BUILDINFO SHA256SUMS config.diff series.log \
+            $( [ -f out/prime-6.12.97/zram.ko ] && echo zram.ko )
+          sha256sum "${TAG}.tar.gz" > "${TAG}.tar.gz.sha256"
+          ls -lh "${TAG}.tar.gz"*
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prime-Kernel-6.12.97
+          path: |
+            Prime-Kernel-*.tar.gz
+            Prime-Kernel-*.tar.gz.sha256
+            out/prime-6.12.97/BUILDINFO
+            out/prime-6.12.97/config.diff
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prime-6.12.97-${{ github.run_number }}
+          name: "Prime-Kernel ${{ inputs.kernelrelease }} (One UI 9 + SUSFS)"
+          body_path: out/prime-6.12.97/BUILDINFO
+          files: |
+            Prime-Kernel-*.tar.gz
+            Prime-Kernel-*.tar.gz.sha256
