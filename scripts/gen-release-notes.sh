@@ -35,7 +35,8 @@ if [ "$VARIANT" = "61297" ]; then
 One UI 9 (Android 17) build for Galaxy A52s 5G (\`SM-A528B\` / \`a52sxq\`).
 
 ### Changes
-- Built-in ReSukiSU + \`ksuprune\` + SUSFS v2.3.0 (\`open-redirect-walk\` fix, \`spoof_uname\` enabled)
+- Built-in ReSukiSU (\`e2a78aa\`) + \`ksuprune\` + SUSFS v2.4.0 (\`open-redirect-walk\` fix, \`spoof_uname\`, \`priority_uid_filter\`, \`inode_setxattr\` SELinux hide / #3996)
+- \`NETLINK_SELINUX\` broadcast filter for app UIDs (\`>= 10000\`)
 - \`CONFIG_KSU_SUSFS_ENABLE_LOG=n\` and \`CONFIG_KSU_DEBUG=n\` (quiet \`dmesg\`)
 - EROFS enabled (\`ZIP\`, \`ZSTD\`, high-priority per-CPU kthreads)
 - MGLRU enabled by default

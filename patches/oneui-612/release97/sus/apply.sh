@@ -4,13 +4,16 @@ d=$(cd "$(dirname "$0")" && pwd)
 cd "${1:?pass fresh 6.12.97 source tree}"
 grep -qx 'SUBLEVEL = 97' Makefile
 test ! -e KernelSU
-patch -p1 --dry-run --batch --forward --fuzz=0 <"$d/0001-susfs-base.patch"
+patch -p1 --dry-run --batch --forward --fuzz=0 <"$d/../base/0001-plain-base.patch"
 git clone -q --no-checkout "${RESUKISU:-$HOME/git/a52sxq-mainline/donors/ReSukiSU}" KernelSU
-git -C KernelSU checkout -q 8770c7e324a22895703c4916b8a16520e0b81c79
-test "$(git -C KernelSU rev-list --count HEAD)" = 4503
+git -C KernelSU checkout -q e2a78aaaa089afe856797f5606aef766834a5ef3
 patch -d KernelSU -p1 --batch --forward --fuzz=0 <"$d/resukisu-8770c7e3-rules.patch"
-patch -d KernelSU -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/resukisu-8770c7e3-ksuprune.patch"
-patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0001-susfs-base.patch"
+patch -d KernelSU -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/resukisu-e2a78aa-ksuprune.patch"
+patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/../base/0001-plain-base.patch"
+patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/v24/50_add_susfs_in_gki-android16-6.12.patch"
+cp "$d/v24/fs/susfs.c" fs/susfs.c
+cp "$d/v24/include/linux/susfs.h" include/linux/susfs.h
+cp "$d/v24/include/linux/susfs_def.h" include/linux/susfs_def.h
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0002-susfs-open-redirect-walk.patch"
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0003-selinux-netlink-hide-apps.patch"
 ln -s ../KernelSU/kernel drivers/kernelsu
