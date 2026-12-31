@@ -1409,7 +1409,7 @@ ksel_early_board() (
     esac
     [ -n "$rev" ] || exit 1
     while [ "${rev#0}" != "$rev" ]; do rev=${rev#0}; done
-    case "$rev" in '') exit 0;; *) exit 1;; esac
+    case "$rev" in ''|1) exit 0;; *) exit 1;; esac
 )
 case $MODE in
 install|ak)
