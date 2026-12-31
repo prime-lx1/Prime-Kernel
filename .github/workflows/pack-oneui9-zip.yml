@@ -225,4 +225,3 @@ jobs:
           name: Prime-Kernel-6.12.97-OneUI9-Zip
           path: /tmp/pk-pack/out/*
           retention-days: 30
-EOF
