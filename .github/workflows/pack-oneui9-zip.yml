@@ -1,22 +1,17 @@
-name: Pack One UI 9 Recovery Zip
+name: Repack One UI 9 Recovery Zip
 
 on:
   workflow_dispatch:
     inputs:
       kernel_release_tag:
-        description: "Prime-Kernel 6.12.97 release tag containing the Image + vmlinux.symvers tarball"
+        description: "Release tag containing the new Prime-Kernel-*.tar.gz (Image + vmlinux.symvers)"
+        required: true
+        default: "prime-6.12.97-7"
+        type: string
+      prev_zip_release_tag:
+        description: "Release tag containing the previous verified Prime-Kernel One UI 9 zip"
         required: true
         default: "prime-6.12.97-5"
-        type: string
-      a52boot_release_tag:
-        description: "Release tag whose zip provides static arm64 bin/a52boot"
-        required: true
-        default: "prime-6.12.97-5"
-        type: string
-      base_asset_id:
-        description: "GitHub release asset ID for the One UI 9 base kernel zip (supports drafts)"
-        required: true
-        default: "977359917"
         type: string
       zip_name:
         description: "Output zip filename"
@@ -24,17 +19,17 @@ on:
         default: "Prime-Kernel-6.12.97-OneUI9-a52sxq.zip"
         type: string
       target_release_tag:
-        description: "Release tag to upload the final flashable zip to"
+        description: "Release tag to upload the final recovery zip to"
         required: true
-        default: "prime-6.12.97-5"
+        default: "prime-6.12.97-7"
         type: string
 
 permissions:
   contents: write
 
 jobs:
-  pack-oneui9:
-    name: Verify 296 Modules & Pack Recovery Zip
+  repack-oneui9:
+    name: Verify 296 Modules & Repack Recovery Zip
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -47,52 +42,32 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends lz4 cpio python3 unzip zip
 
-      - name: Download kernel artifact, a52boot, and One UI 9 base zip
+      - name: Download new kernel and previous One UI 9 zip
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/pk-pack/{pk,base,ak,mods,stage/install,out}
+          mkdir -p /tmp/pk/{new,prev,mods,out}
           gh release download "${{ inputs.kernel_release_tag }}" --repo "${{ github.repository }}" \
-            -p "Prime-Kernel-*.tar.gz" -D /tmp/pk-pack/pk
-          tar -xzf /tmp/pk-pack/pk/Prime-Kernel-*.tar.gz -C /tmp/pk-pack/pk
+            -p "Prime-Kernel-*.tar.gz" -D /tmp/pk/new
+          tar -xzf /tmp/pk/new/Prime-Kernel-*.tar.gz -C /tmp/pk/new
 
-          gh release download "${{ inputs.a52boot_release_tag }}" --repo "${{ github.repository }}" \
-            -p "Prime-Kernel-*.zip" -D /tmp/pk-pack
-          unzip -p /tmp/pk-pack/Prime-Kernel-*.zip bin/a52boot > /tmp/pk-pack/a52boot-arm64
-          chmod 0755 /tmp/pk-pack/a52boot-arm64
+          gh release download "${{ inputs.prev_zip_release_tag }}" --repo "${{ github.repository }}" \
+            -p "Prime-Kernel-*.zip" -D /tmp/pk
+          unzip -q /tmp/pk/Prime-Kernel-*.zip -d /tmp/pk/prev
 
-          gh api -H "Accept: application/octet-stream" \
-            "repos/${{ github.repository }}/releases/assets/${{ inputs.base_asset_id }}" \
-            > /tmp/pk-pack/base/oneui9.zip
-          unzip -q /tmp/pk-pack/base/oneui9.zip boot.img vendor_boot.img dtbo.img -d /tmp/pk-pack/base
-
-      - name: Extract DTB/DTBO/cmdline/ramdisk fragment using a52boot (QEMU-free host Rust build)
+      - name: Strict vermagic + CRC verification on all 296 One UI 9 modules
         run: |
-          # Parse Android boot v3 + vendor_boot v3 + dtbo directly using python/dtc-free extraction
-          git clone --depth 1 https://github.com/kusti420/galaxy-a52s-kernel.git /tmp/pk-pack/ref --filter=blob:none --sparse
-          git -C /tmp/pk-pack/ref sparse-checkout set drivers612/realboot/anykernel/a52boot
-          cargo build --release --locked --offline \
-            --manifest-path /tmp/pk-pack/ref/drivers612/realboot/anykernel/a52boot/Cargo.toml \
-            --target-dir /tmp/pk-pack/a52boot-target
-          /tmp/pk-pack/a52boot-target/release/a52boot extract \
-            /tmp/pk-pack/base/boot.img \
-            /tmp/pk-pack/base/vendor_boot.img \
-            /tmp/pk-pack/base/dtbo.img \
-            /tmp/pk-pack/ak/kernel
-
-      - name: Strict vermagic + CRC verification on all One UI 9 modules
-        run: |
-          (lz4 -dc /tmp/pk-pack/ak/kernel/vendor-ramdisk-a52.cpio.lz4 > /tmp/pk-pack/mods.cpio 2>/dev/null || true)
-          cpio -idmu --no-absolute-filenames -D /tmp/pk-pack/mods < /tmp/pk-pack/mods.cpio 2>/dev/null || true
+          (lz4 -dc /tmp/pk/prev/kernel/vendor-ramdisk-a52.cpio.lz4 > /tmp/pk/mods.cpio 2>/dev/null || true)
+          cpio -idmu --no-absolute-filenames -D /tmp/pk/mods < /tmp/pk/mods.cpio 2>/dev/null || true
           python3 - <<'PY'
           import os, struct, re
           syms = {}
-          with open('/tmp/pk-pack/pk/vmlinux.symvers') as f:
+          with open('/tmp/pk/new/vmlinux.symvers') as f:
               for line in f:
                   p = line.rstrip('\n').split('\t')
                   if len(p) >= 2:
                       syms[p[1]] = p[0]
-          img = open('/tmp/pk-pack/pk/Image', 'rb').read()
+          img = open('/tmp/pk/new/Image', 'rb').read()
           img_rel = re.search(rb'Linux version ([^\s]+)', img).group(1).decode('ascii')
 
           def parse_ko(path):
@@ -116,7 +91,7 @@ jobs:
 
           nmod = nimp = nbad = nvm = 0
           bad = []
-          for root, _, files in os.walk('/tmp/pk-pack/mods'):
+          for root, _, files in os.walk('/tmp/pk/mods'):
               for fn in sorted(files):
                   if not fn.endswith('.ko'): continue
                   nmod += 1
@@ -132,71 +107,33 @@ jobs:
                               bad.append(f'CRC {fn}: {s} mod={c} kern={syms[s]}')
           print(f'Image release: {img_rel}')
           print(f'Modules checked: {nmod}, vermagic mismatches: {nvm}, imports verified: {nimp}, CRC mismatches: {nbad}')
-          assert nmod > 0 and nvm == 0 and nbad == 0, bad[:20]
+          assert nmod == 296 and nvm == 0 and nbad == 0, bad[:20]
           PY
 
-      - name: Pack Prime-Kernel recovery zip
+      - name: Swap Image, recompute SHA256SUMS, and pack zip
         run: |
-          PK=/tmp/pk-pack/pk
-          AKK=/tmp/pk-pack/ak/kernel
-          AKH=/tmp/pk-pack/a52boot-target/release/a52boot
-          AKA=/tmp/pk-pack/a52boot-arm64
-          SI=/tmp/pk-pack/stage/install
-          OUT=/tmp/pk-pack/out
+          cp /tmp/pk/new/Image /tmp/pk/prev/kernel/Image
+          install -m 0755 drivers612/realboot/twrp/update-binary /tmp/pk/prev/META-INF/com/google/android/update-binary
+          install -m 0644 drivers612/realboot/twrp/updater-script /tmp/pk/prev/META-INF/com/google/android/updater-script
+          install -m 0644 prime/README-PRIME.txt /tmp/pk/prev/README-TWRP.txt
+          (
+            cd /tmp/pk/prev
+            find . -type f ! -path './META-INF/*' ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum
+          ) > /tmp/pk/prev.sums
+          mv /tmp/pk/prev.sums /tmp/pk/prev/SHA256SUMS
 
-          KREL=$(strings "$PK/Image" | sed -n 's/^Linux version \([^ ]*\) .*/\1/p' | head -n 1)
-
-          mkdir -p "$SI/META-INF/com/google/android" "$SI/META-INF/com/android" "$SI/bin" "$SI/kernel"
-
-          cp "$PK/Image" "$SI/kernel/Image"
-          cp "$AKK/vendor_boot.dtb" "$AKK/vendor-cmdline.txt" "$AKK/vendor-ramdisk-a52.cpio.lz4" "$AKK/dtbo.raw" "$SI/kernel/"
-          install -m 0755 "$AKA" "$SI/bin/a52boot"
-          install -m 0755 drivers612/realboot/twrp/update-binary "$SI/META-INF/com/google/android/update-binary"
-          install -m 0644 drivers612/realboot/twrp/updater-script "$SI/META-INF/com/google/android/updater-script"
-          printf 'ota-type=BLOCK\npre-device=a52sxq\n' > "$SI/META-INF/com/android/metadata"
-          install -m 0644 prime/README-PRIME.txt "$SI/README-TWRP.txt"
-
-          PARTS_KB=$(( (100663296 + 100663296 + 25165824) / 1024 ))
-          KB=$(du -sk --apparent-size "$SI" | cut -f1)
-          cat > "$SI/a52s-k612.conf" <<EOF
-          MODE=ak
-          TITLE=Prime-Kernel 6.12.97 One UI 9 (${KREL}) - SUSFS + ReSukiSU + EROFS + BBR
-          KREL=${KREL}
-          ADDON=none
-          NEED_TMP_KB=$((KB * 2 + PARTS_KB * 2 + 80000 + 16384))
-          ICE_RAW=1
-          EOF
-          (cd "$SI" && find . -type f ! -path './META-INF/*' ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum) > /tmp/pk-pack/i.sums
-          mv /tmp/pk-pack/i.sums "$SI/SHA256SUMS"
-
-          # Verify a52boot builds valid images with our Prime-Kernel Image
-          mkdir -p /tmp/pk-pack/rt
-          "$AKH" mkboot /tmp/pk-pack/base/boot.img "$SI/kernel/Image" /tmp/pk-pack/rt/boot.img
-          "$AKH" mkvendor /tmp/pk-pack/base/vendor_boot.img "$SI/kernel/vendor_boot.dtb" "$SI/kernel/vendor-cmdline.txt" "$SI/kernel/vendor-ramdisk-a52.cpio.lz4" /tmp/pk-pack/rt/vendor_boot.img
-          "$AKH" mkdtbo /tmp/pk-pack/base/dtbo.img "$SI/kernel/dtbo.raw" /tmp/pk-pack/rt/dtbo.img
-          for p in boot vendor_boot dtbo; do
-            "$AKH" info "/tmp/pk-pack/rt/$p.img" | grep -qx 'avb_hash_ok=1'
-          done
-
-          Z_MAIN="$OUT/${{ inputs.zip_name }}"
-          python3 -I drivers612/realboot/twrp/detzip.py "$Z_MAIN" "$SI"
-          unzip -tq "$Z_MAIN" >/dev/null
-          V=$(mktemp -d); unzip -q "$Z_MAIN" -d "$V"
+          Z_OUT="/tmp/pk/out/${{ inputs.zip_name }}"
+          python3 -I drivers612/realboot/twrp/detzip.py "$Z_OUT" /tmp/pk/prev
+          unzip -tq "$Z_OUT" >/dev/null
+          V=$(mktemp -d); unzip -q "$Z_OUT" -d "$V"
           (cd "$V" && sha256sum -c --quiet SHA256SUMS)
           rm -rf "$V"
-          ls -lh "$OUT"
-          sha256sum "$Z_MAIN"
+          ls -lh "$Z_OUT"
+          sha256sum "$Z_OUT"
 
       - name: Upload recovery zip to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ inputs.target_release_tag }}" --repo "${{ github.repository }}" --clobber \
-            "/tmp/pk-pack/out/${{ inputs.zip_name }}"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: Prime-Kernel-6.12.97-OneUI9-Zip
-          path: /tmp/pk-pack/out/${{ inputs.zip_name }}
-          retention-days: 30
+            "/tmp/pk/out/${{ inputs.zip_name }}"
