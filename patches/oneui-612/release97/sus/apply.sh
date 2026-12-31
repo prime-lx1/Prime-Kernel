@@ -16,5 +16,6 @@ cp "$d/v24/include/linux/susfs.h" include/linux/susfs.h
 cp "$d/v24/include/linux/susfs_def.h" include/linux/susfs_def.h
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0002-susfs-open-redirect-walk.patch"
 patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0003-selinux-netlink-hide-apps.patch"
+patch -p1 --batch --forward --fuzz=0 --no-backup-if-mismatch <"$d/0001-ksu-drivers-wire.patch"
 ln -s ../KernelSU/kernel drivers/kernelsu
 test -f drivers/kernelsu/Kconfig
