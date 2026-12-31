@@ -39,26 +39,6 @@ Workflows live under `.github/workflows/` and run directly on GitHub Actions:
 - `prime-kernel-6.12.97.yml` — builds the `6.12.97` kernel image and modules with clang `r547379`, rustc `1.82.0`, and `pahole v1.29`
 - `pack-oneui9-zip.yml` — checks vermagic + symbol CRCs against the One UI 9 vendor modules and packs the recovery zip
 
-## Recovery banner
-
-```text
-==========================================
- __  __         __       __ __      __
- |_) |_) | |\/| |_    |/ |_ |_) |\| |_ |
- |   | \ | |  | |_    |\ |_ | \ | | |_ |_
-==========================================
-
-------------------------------------------
-        PRIME KERNEL  |  SM-A528B
-------------------------------------------
-
-  KERNEL       : 6.12.97
-  FEATURES     : SUSFS | ReSukiSU
-  FILESYSTEM   : EROFS
-  OPTIMIZATION : BBR
-  DEVELOPER    : Hyper-lx1
-```
-
 ## License
 
 See [LICENSE](LICENSE) (GPL-2.0).
