@@ -4,7 +4,7 @@
  #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
  	if (static_branch_likely(&susfs_is_uname_spoof_buffer_set))
  		susfs_spoof_uname(&tmp);
-+	else if (current_uid().val < 10000)
++	if (current_uid().val < 10000 && !strcmp(tmp.release, utsname()->release))
 +		strscpy(tmp.release, "6.12.97-Prime-Kernel", sizeof(tmp.release));
  #endif
  	up_read(&uts_sem);
