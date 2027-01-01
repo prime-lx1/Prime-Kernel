@@ -19,7 +19,7 @@ ZRAM_DEFAULT="${ZRAM_DEFAULT:-lz4}"
 
 ACK_TAG="android16-6.12-2026-12_r5"
 ACK_SHA="439adbc2667547fc4cdef2a47c90d85afaccb6c2"
-KSU_REV="e2a78aaaa089afe856797f5606aef766834a5ef3"
+KSU_REV="fb554f32da6171611ef8f99350a593e752d17979"
 
 CLANG_BIN="${CLANG_BIN:?Set CLANG_BIN to clang-r547379/bin}"
 CLANG_LIB="${CLANG_LIB:-$(dirname "$CLANG_BIN")/lib}"
@@ -89,7 +89,7 @@ cp "$R97/base/susfs.config" "$OBJ/.config"
   --enable KSU_SUSFS_OPEN_REDIRECT \
   --enable KSU_SUSFS_SUS_MAP \
   --enable KSU_SUSFS_PRIORITY_UID_FILTER \
-  --set-str KSU_FULL_NAME_FORMAT "%TAG_NAME%-%COMMIT_SHA%@Prime-Kernel" \
+  --set-str KSU_FULL_NAME_FORMAT "Prime-Kernel-6.12.97" \
   --enable EROFS_FS \
   --enable EROFS_FS_ZIP \
   --enable EROFS_FS_ZIP_ZSTD \

@@ -1,0 +1,11 @@
+--- a/fs/proc/version.c	2027-01-01 13:09:19.073774431 +0000
++++ b/fs/proc/version.c	2027-01-01 13:09:19.076268325 +0000
+@@ -11,7 +11,7 @@
+ {
+ 	seq_printf(m, linux_proc_banner,
+ 		utsname()->sysname,
+-		utsname()->release,
++		"6.12.97-Prime-Kernel",
+ 		utsname()->version);
+ 	return 0;
+ }
