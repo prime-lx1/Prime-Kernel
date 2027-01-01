@@ -175,6 +175,7 @@ make "${MAKE_ARGS[@]}" olddefconfig
 # Mandatory feature gates
 for cfg in \
   CONFIG_ARM64_ERRATUM_4118414=y \
+  CONFIG_GENDWARFKSYMS=y \
   CONFIG_KSU=y \
   CONFIG_KSU_SUSFS=y \
   CONFIG_KSU_SUSFS_SUS_PATH=y \
