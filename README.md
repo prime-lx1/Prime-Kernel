@@ -45,20 +45,11 @@ Custom Linux `6.12.97` kernel for the Samsung Galaxy A52s 5G (`SM-A528B` / `a52s
 
 ## Installation
 
-> Always back up your current `boot`, `vendor_boot`, and `dtbo` partitions before flashing a custom kernel. Use at your own risk.
-
 1. Download `Prime-Kernel-6.12.97-OneUI9-a52sxq.zip` from [Releases](../../releases).
 2. Boot into custom recovery (**OrangeFox** / **TWRP**). Don't use Odin for `.zip` files.
 3. Flash the zip. Your existing `boot`, `vendor_boot`, and `dtbo` partitions are backed up automatically before writing.
 4. Reboot to System (first boot takes around 25 seconds).
 5. Install the **ReSukiSU / BakaSU** manager app to manage root and SUSFS.
-
-## Building from Source
-
-Builds run directly on GitHub Actions using the workflows under `.github/workflows/`:
-
-- `prime-kernel-6.12.97.yml` — compiles the `6.12.97` kernel image and modules with AOSP Clang `r547379`, Rust `1.82.0`, and `pahole v1.29` (enforces `CONFIG_GENDWARFKSYMS=y`)
-- `pack-oneui9-zip.yml` — verifies `vermagic` and all 16,618 symbol CRCs across the 296 vendor modules and packs the recovery zip
 
 ## Credits
 
