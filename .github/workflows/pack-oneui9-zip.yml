@@ -4,14 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       kernel_release_tag:
-        description: "Release tag containing the new Prime-Kernel-*.tar.gz (Image + vmlinux.symvers)"
-        required: true
-        default: "prime-6.12.97-7"
+        description: "Release tag containing Prime-Kernel-*.tar.gz (used when kernel_run_id is empty)"
+        required: false
+        default: ""
+        type: string
+      kernel_run_id:
+        description: "Optional workflow run ID with Prime-Kernel-6.12.97 artifact (overrides kernel_release_tag)"
+        required: false
+        default: ""
         type: string
       prev_zip_release_tag:
         description: "Release tag containing the previous verified Prime-Kernel One UI 9 zip"
         required: true
-        default: "prime-6.12.97-5"
+        default: "prime-6.12.97-10"
+        type: string
+      vendor_asset_id:
+        description: "Optional GitHub release asset ID of a newer K4 One UI 9 kernel zip to pull updated vendor_boot.dtb and vendor-ramdisk-a52.cpio.lz4"
+        required: false
+        default: ""
         type: string
       zip_name:
         description: "Output zip filename"
@@ -19,13 +29,14 @@ on:
         default: "Prime-Kernel-6.12.97-OneUI9-a52sxq.zip"
         type: string
       target_release_tag:
-        description: "Release tag to upload the final recovery zip to"
+        description: "Release tag to create/update and upload the final recovery zip to"
         required: true
-        default: "prime-6.12.97-7"
+        default: "prime-6.12.97-11"
         type: string
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   repack-oneui9:
@@ -42,18 +53,60 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends lz4 cpio python3 unzip zip
 
-      - name: Download new kernel and previous One UI 9 zip
+      - name: Download new kernel, previous zip, and optional updated vendor files
         env:
           GH_TOKEN: ${{ github.token }}
+          KERNEL_RUN_ID: ${{ inputs.kernel_run_id }}
+          KERNEL_RELEASE_TAG: ${{ inputs.kernel_release_tag }}
+          PREV_ZIP_TAG: ${{ inputs.prev_zip_release_tag }}
+          VENDOR_ASSET_ID: ${{ inputs.vendor_asset_id }}
         run: |
-          mkdir -p /tmp/pk/{new,prev,mods,out}
-          gh release download "${{ inputs.kernel_release_tag }}" --repo "${{ github.repository }}" \
-            -p "Prime-Kernel-*.tar.gz" -D /tmp/pk/new
+          mkdir -p /tmp/pk/{new,prev,mods,out,vendor}
+          if [ -n "$KERNEL_RUN_ID" ]; then
+            gh run download "$KERNEL_RUN_ID" --repo "${{ github.repository }}" \
+              -n Prime-Kernel-6.12.97 -D /tmp/pk/new
+          else
+            test -n "$KERNEL_RELEASE_TAG" || { echo "ERROR: set kernel_run_id or kernel_release_tag" >&2; exit 1; }
+            gh release download "$KERNEL_RELEASE_TAG" --repo "${{ github.repository }}" \
+              -p "Prime-Kernel-*.tar.gz" -D /tmp/pk/new
+          fi
           tar -xzf /tmp/pk/new/Prime-Kernel-*.tar.gz -C /tmp/pk/new
 
-          gh release download "${{ inputs.prev_zip_release_tag }}" --repo "${{ github.repository }}" \
+          gh release download "$PREV_ZIP_TAG" --repo "${{ github.repository }}" \
             -p "Prime-Kernel-*.zip" -D /tmp/pk
           unzip -q /tmp/pk/Prime-Kernel-*.zip -d /tmp/pk/prev
+
+          if [ -n "$VENDOR_ASSET_ID" ]; then
+            echo "Downloading updated vendor kernel zip (asset $VENDOR_ASSET_ID)..."
+            gh api -H "Accept: application/octet-stream" \
+              "repos/${{ github.repository }}/releases/assets/${VENDOR_ASSET_ID}" \
+              > /tmp/pk/vendor/vendor-src.zip
+            unzip -q /tmp/pk/vendor/vendor-src.zip vendor_boot.img -d /tmp/pk/vendor
+            python3 - <<'PY'
+          import hashlib, struct
+
+          vb = open('/tmp/pk/vendor/vendor_boot.img', 'rb').read()
+          assert vb[:8] == b'VNDRBOOT', f'bad magic {vb[:8]!r}'
+          hdr_ver, page_size, _, _, vram_size = struct.unpack_from('<5I', vb, 8)
+          assert hdr_ver == 3, f'unsupported vendor_boot header version {hdr_ver}'
+          hdr_size, dtb_size, _ = struct.unpack_from('<IIQ', vb, 28 + 2048 + 4 + 16)
+          align = lambda n, p: ((n + p - 1) // p) * p
+          vram_off = align(hdr_size, page_size)
+          dtb_off = vram_off + align(vram_size, page_size)
+          dtb = vb[dtb_off:dtb_off + dtb_size]
+          vram = vb[vram_off:vram_off + vram_size]
+
+          # Split trailing legacy LZ4 fragment (02 21 4c 18) after ROM gzip ramdisk (1f 8b 08 00)
+          idx = vram.find(b'\x02\x21\x4c\x18', 1)
+          assert idx > 0 and vram[:2] == b'\x1f\x8b', 'unexpected vendor_boot ramdisk layout'
+          frag = vram[idx:]
+
+          open('/tmp/pk/prev/kernel/vendor_boot.dtb', 'wb').write(dtb)
+          open('/tmp/pk/prev/kernel/vendor-ramdisk-a52.cpio.lz4', 'wb').write(frag)
+          print(f'Updated vendor_boot.dtb: {len(dtb)} bytes, sha256={hashlib.sha256(dtb).hexdigest()}')
+          print(f'Updated vendor-ramdisk-a52.cpio.lz4: {len(frag)} bytes, sha256={hashlib.sha256(frag).hexdigest()}')
+          PY
+          fi
 
       - name: Strict vermagic + CRC verification on all 296 One UI 9 modules
         run: |
@@ -134,6 +187,14 @@ jobs:
       - name: Upload recovery zip to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ inputs.target_release_tag }}
         run: |
-          gh release upload "${{ inputs.target_release_tag }}" --repo "${{ github.repository }}" --clobber \
-            "/tmp/pk/out/${{ inputs.zip_name }}"
+          if ! gh release view "$TARGET_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TARGET_TAG" --repo "${{ github.repository }}" \
+              --title "Prime-Kernel 6.12.97 — One UI 9" \
+              --notes "Pending release notes update." \
+              "/tmp/pk/out/${{ inputs.zip_name }}"
+          else
+            gh release upload "$TARGET_TAG" --repo "${{ github.repository }}" --clobber \
+              "/tmp/pk/out/${{ inputs.zip_name }}"
+          fi
