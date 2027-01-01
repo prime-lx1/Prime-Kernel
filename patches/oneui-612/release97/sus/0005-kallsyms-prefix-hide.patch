@@ -1,0 +1,28 @@
+--- a/scripts/kallsyms.c	2027-01-01 16:29:37.803883604 +0000
++++ b/scripts/kallsyms.c	2027-01-01 16:29:38.003257369 +0000
+@@ -657,10 +657,24 @@
+ 
+ 	const char * const *p;
+ 
+-	if (ksu_susfs_symbol_hide)
++	static const char * const ksu_hide_pfx[] = {
++		"ksu_", "__ksu_", "susfs_", "kernelsu", "ksud",
++		"is_ksu_", "is_manager_", "is_zygote", "is_system_server",
++		"escape_to_", "setup_selinux", "track_throne", "on_post_fs_data",
++		"try_umount", "apply_kernelsu", "handle_sepolicy",
++		"__kcfi_typeid_ksu_", "__kcfi_typeid_susfs_",
++		"__initcall__kmod_kernelsu", "uid_policy_", "selnl_hide_app_filter",
++		NULL
++	};
++
++	if (ksu_susfs_symbol_hide) {
++		for (p = ksu_hide_pfx; *p; p++)
++			if (!strncmp(name, *p, strlen(*p)))
++				return true;
+ 		for (p = ksu_susfs_prefixes; *p; p++)
+ 			if (!strcmp(name, *p))
+ 				return true;
++	}
+ 
+ 	if (type == 'u' || type == 'n')
+ 		return true;

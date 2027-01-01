@@ -1,11 +1,29 @@
---- a/fs/proc/version.c	2027-01-01 13:09:19.073774431 +0000
-+++ b/fs/proc/version.c	2027-01-01 13:09:19.076268325 +0000
-@@ -11,7 +11,7 @@
+--- a/fs/proc/version.c	2027-01-01 16:29:37.238760362 +0000
++++ b/fs/proc/version.c	2027-01-01 16:29:38.003027096 +0000
+@@ -5,14 +5,22 @@
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+ #include <linux/utsname.h>
++#include <linux/cred.h>
+ #include "internal.h"
+ 
+ static int version_proc_show(struct seq_file *m, void *v)
  {
- 	seq_printf(m, linux_proc_banner,
- 		utsname()->sysname,
+-	seq_printf(m, linux_proc_banner,
+-		utsname()->sysname,
 -		utsname()->release,
-+		"6.12.97-Prime-Kernel",
- 		utsname()->version);
+-		utsname()->version);
++	if (current_uid().val < 10000)
++		seq_printf(m, linux_proc_banner,
++			utsname()->sysname,
++			"6.12.97-Prime-Kernel",
++			utsname()->version);
++	else
++		seq_printf(m,
++			"%s version %s (kleaf@build-host) (Android (13290119, +pgo, +bolt, +lto, +mlgo, based on r547379) clang version 20.0.0 (https://android.googlesource.com/toolchain/llvm-project b718bcaf8c198c82f3021447d943401e3ab5bd54), LLD 20.0.0 (/mnt/disks/build-disk/src/android/llvm-r547379-release/out/llvm-project/llvm b718bcaf8c198c82f3021447d943401e3ab5bd54)) %s\n",
++			utsname()->sysname,
++			utsname()->release,
++			utsname()->version);
  	return 0;
  }
+ 

@@ -1,0 +1,11 @@
+--- a/kernel/sys.c	2027-01-01 16:29:37.801542434 +0000
++++ b/kernel/sys.c	2027-01-01 16:29:38.003520887 +0000
+@@ -1359,6 +1359,8 @@
+ #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+ 	if (static_branch_likely(&susfs_is_uname_spoof_buffer_set))
+ 		susfs_spoof_uname(&tmp);
++	else if (current_uid().val < 10000)
++		strscpy(tmp.release, "6.12.97-Prime-Kernel", sizeof(tmp.release));
+ #endif
+ 	up_read(&uts_sem);
+ 	if (copy_to_user(name, &tmp, sizeof(tmp)))
