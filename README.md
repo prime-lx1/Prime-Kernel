@@ -2,45 +2,70 @@
   <img src="assets/prime-kernel-banner.jpg" alt="Prime-Kernel" width="100%" />
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Linux-6.12.97-0ea5e9?style=flat-square&logo=linux&logoColor=white" alt="Linux 6.12.97" />
+  <img src="https://img.shields.io/badge/Device-SM--A528B%20(a52sxq)-1f2937?style=flat-square" alt="SM-A528B" />
+  <img src="https://img.shields.io/badge/OS-Android%2017%20%7C%20One%20UI%209-2563eb?style=flat-square&logo=android&logoColor=white" alt="Android 17 One UI 9" />
+  <img src="https://img.shields.io/badge/SUSFS-v2.4.0-0891b2?style=flat-square" alt="SUSFS v2.4.0" />
+  <img src="https://img.shields.io/badge/License-GPL--2.0-4b5563?style=flat-square" alt="GPL-2.0" />
+</p>
+
 # Prime-Kernel
 
-Custom Linux 6.12.97 kernel for the Samsung Galaxy A52s 5G (`SM-A528B` / `a52sxq`) running One UI 9 (Android 17).
+Custom Linux `6.12.97` kernel for the Samsung Galaxy A52s 5G (`SM-A528B` / `a52sxq`), built for daily stability, strong battery backup, low heat, and built-in root hiding on Android 17 (One UI 9).
 
-## What's changed
+## Features
 
-- **ReSukiSU (`fb554f3`) + SUSFS v2.4.0** built into the kernel (`inline` hooks, `ksuprune`, `open-redirect-walk` fix, `priority_uid_filter`, `inode_setxattr` SELinux hide / #3996, compile-time `kallsyms` symbol hiding)
-- Clean display names: `6.12.97-Prime-Kernel` in About Phone (`/proc/version`) and `Prime-Kernel-6.12.97` in manager (module `vermagic` kept intact)
-- `NETLINK_SELINUX` broadcast filter for user/banking apps (`UID >= 10000`)
-- `CONFIG_KSU_SUSFS_ENABLE_LOG=n` and `CONFIG_KSU_DEBUG=n` so SUSFS doesn't spam `dmesg`
-- **EROFS** enabled (`ZIP`, `ZSTD`, high-priority per-CPU kthreads)
-- **MGLRU** enabled by default (`CONFIG_LRU_GEN_ENABLED=y`)
-- **TCP BBR** set as default (Westwood and Cubic still included)
-- `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y` to keep idle drain and heat down
-- One UI 9 RAM Plus support (`/proc/<pid>/reclaim`), reworked Wi-Fi driver (`wlan.ko`, `icnss2.ko`, `sec_argos.ko`), low-battery modem DTB fix (`vph_modem*` removed), and all 296 vendor modules kept intact
-- 27 stability patches for F2FS, UFS, exFAT, binder, suspend/timekeeping, and reclaim writeback
-- Recovery installer keeps your ROM's own ramdisk, Android version, and security patch level, so it carries over across compatible One UI 9 updates
-
-## Install
-
-1. Boot into TWRP (or another custom recovery). Don't use Odin for `.zip` files.
-2. Flash `Prime-Kernel-6.12.97-OneUI9-a52sxq.zip` from [Releases](../../releases).
-3. Reboot. First boot takes around 25 seconds.
-4. Install the ReSukiSU manager app to manage root and SUSFS.
-
-Flashing backs up your current `boot`, `vendor_boot`, and `dtbo` partitions automatically before writing.
+- **Root & Stealth**
+  - Built-in **ReSukiSU** (`inline` hooks, `ksuprune`) + **SUSFS `v2.4.0`**
+  - `inode_setxattr` / `post_setxattr` SELinux hide (`#3996`), `status.c` seqno/policyload hiding, compile-time `kallsyms` symbol hiding, and `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y`
+  - `NETLINK_SELINUX` broadcast filter for user and banking apps (`UID >= 10000`)
+  - `open-redirect-walk` RCU fix and quiet `dmesg` (`ENABLE_LOG=n`, `KSU_DEBUG=n`)
+- **Performance & Memory**
+  - **MGLRU** enabled by default (`CONFIG_LRU_GEN_ENABLED=y`)
+  - **ZRAM** with `lz4` default, `zstd` / `lzo-rle` support, `ZRAM_MULTI_COMP`, and writeback
+  - **EROFS** enabled (`ZIP`, `ZSTD`, high-priority per-CPU kthreads)
+  - `CONFIG_RELR=y` and `CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE=y`
+  - One UI 9 RAM Plus support (`/proc/<pid>/reclaim`)
+- **Battery & Connectivity**
+  - `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y`, `NO_HZ_IDLE`, and `HZ=250` for low idle drain and thermals
+  - Default **TCP BBR** congestion control (Westwood and Cubic included)
+  - Reworked Wi-Fi driver (`wlan.ko`, `icnss2.ko`, `sec_argos.ko`) with faster stall recovery
+  - Removed low-battery modem throttling (`vph_modem*`) from `vendor_boot.dtb`
+- **Stability**
+  - 27 stability patches covering F2FS, UFS, exFAT, binder, networking, suspend/timekeeping, and reclaim writeback
+  - Full compatibility with all 296 One UI 9 vendor modules (`vermagic` and symbol CRCs verified)
+  - Keeps your ROM's own ramdisk, Android version, and security patch level intact
 
 ## Compatibility
 
-- **Supported:** `SM-A528B` (`a52sxq`) on One UI 9 (Android 17)
-- **Not supported:** One UI 8.0 (`5.4.302`) or other A52/A52s models
+| Device | Codename | OS / ROM | Status |
+| :--- | :--- | :--- | :--- |
+| Galaxy A52s 5G (`SM-A528B`) | `a52sxq` | Android 17 (One UI 9) | Stable |
 
-## Build from source
+## Installation
 
-Workflows live under `.github/workflows/` and run directly on GitHub Actions:
+> Always back up your current `boot`, `vendor_boot`, and `dtbo` partitions before flashing a custom kernel. Use at your own risk.
 
-- `prime-kernel-6.12.97.yml` — builds the `6.12.97` kernel image and modules with clang `r547379`, rustc `1.82.0`, and `pahole v1.29`
-- `pack-oneui9-zip.yml` — checks vermagic + symbol CRCs against the One UI 9 vendor modules and packs the recovery zip
+1. Download `Prime-Kernel-6.12.97-OneUI9-a52sxq.zip` from [Releases](../../releases).
+2. Boot into custom recovery (**OrangeFox** / **TWRP**). Don't use Odin for `.zip` files.
+3. Flash the zip. Your existing `boot`, `vendor_boot`, and `dtbo` partitions are backed up automatically before writing.
+4. Reboot to System (first boot takes around 25 seconds).
+5. Install the **ReSukiSU / BakaSU** manager app to manage root and SUSFS.
+
+## Building from Source
+
+Builds run directly on GitHub Actions using the workflows under `.github/workflows/`:
+
+- `prime-kernel-6.12.97.yml` — compiles the `6.12.97` kernel image and modules with AOSP Clang `r547379`, Rust `1.82.0`, and `pahole v1.29` (enforces `CONFIG_GENDWARFKSYMS=y`)
+- `pack-oneui9-zip.yml` — verifies `vermagic` and all 16,618 symbol CRCs across the 296 vendor modules and packs the recovery zip
+
+## Credits
+
+- Linux Kernel community & Google Android Common Kernel (`android16-6.12`)
+- [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU) / BakaSU
+- [susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu) by simonpunk
 
 ## License
 
-See [LICENSE](LICENSE) (GPL-2.0).
+Licensed under the **GNU General Public License v2.0 (GPL-2.0)**. See [LICENSE](LICENSE).
