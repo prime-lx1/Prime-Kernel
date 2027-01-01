@@ -50,7 +50,7 @@ One UI 9 (Android 17) build for Galaxy A52s 5G (\`SM-A528B\` / \`a52sxq\`).
 2. Flash the zip below.
 3. Reboot (first boot ~25s).
 
-> Don't flash on One UI 8.0 (\`5.4.302\`). For \`SM-A528B\` on One UI 9 (Android 17) only.
+> For \`SM-A528B\` on Android 17 (One UI 9) only.
 
 ### SHA-256
 $(printf "%b" "$SUM_LINES")
