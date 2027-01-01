@@ -15,7 +15,7 @@ Custom Linux 6.12.97 kernel for the Samsung Galaxy A52s 5G (`SM-A528B` / `a52sxq
 - **MGLRU** enabled by default (`CONFIG_LRU_GEN_ENABLED=y`)
 - **TCP BBR** set as default (Westwood and Cubic still included)
 - `CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y` to keep idle drain and heat down
-- One UI 9 RAM Plus support (`/proc/<pid>/reclaim`), updated `9.3.267` Wi-Fi driver (`wlan.ko`, `icnss2.ko`, `sec_argos.ko`) and low-battery modem DTB fix (`vph_modem*` removed), all 296 vendor modules kept intact
+- One UI 9 RAM Plus support (`/proc/<pid>/reclaim`), reworked Wi-Fi driver (`wlan.ko`, `icnss2.ko`, `sec_argos.ko`), low-battery modem DTB fix (`vph_modem*` removed), and all 296 vendor modules kept intact
 - 27 stability patches for F2FS, UFS, exFAT, binder, suspend/timekeeping, and reclaim writeback
 - Recovery installer keeps your ROM's own ramdisk, Android version, and security patch level, so it carries over across compatible One UI 9 updates
 
